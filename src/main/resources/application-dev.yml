@@ -1,0 +1,29 @@
+# Local stack: Ollama on the host GPU, Postgres in Docker.
+#
+# On an RTX 4060 laptop (8 GB VRAM) both models fit in memory together:
+#   llama3.1:8b      ~4.7 GB at Q4_K_M
+#   nomic-embed-text ~0.3 GB
+#
+# Pull them once before the first ingest:
+#   docker exec opsrag-ollama ollama pull llama3.1:8b
+#   docker exec opsrag-ollama ollama pull nomic-embed-text
+
+spring:
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      embedding:
+        options:
+          model: nomic-embed-text
+      chat:
+        options:
+          model: llama3.1:8b
+          temperature: 0.1        # grounded answering, not creative writing
+  flyway:
+    placeholders:
+      embedding_dim: 768
+
+opsrag:
+  embedding:
+    model-id: nomic-embed-text
+    dimensions: 768

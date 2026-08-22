@@ -1,0 +1,5 @@
+{"id":"q01","bucket":"semantic","question":"How do I set memory limits for a container in a pod?","expected_paths":["kubernetes/concepts/configuration/manage-resources-containers.md"],"note":"SEED EXAMPLE - verify the path against the fetched corpus before trusting it"}
+{"id":"q02","bucket":"semantic","question":"What is the difference between a Deployment and a StatefulSet?","expected_paths":["kubernetes/concepts/workloads/controllers/statefulset.md"],"note":"SEED EXAMPLE"}
+{"id":"q03","bucket":"exact_token","question":"What does SQLSTATE 23505 mean?","expected_paths":["postgres/errcodes-appendix#23505"],"note":"SEED EXAMPLE - dense retrieval is expected to FAIL this; that failure is the point"}
+{"id":"q04","bucket":"exact_token","question":"Why is my pod in CrashLoopBackOff?","expected_paths":["kubernetes/tasks/debug/debug-application/debug-pods.md"],"note":"SEED EXAMPLE"}
+{"id":"q05","bucket":"unanswerable","question":"How do I configure Istio to run on Kubernetes 1.9?","expected_paths":[],"note":"SEED EXAMPLE - must refuse, not hallucinate"}

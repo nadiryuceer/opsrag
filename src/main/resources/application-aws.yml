@@ -1,0 +1,31 @@
+# Deployed stack: Bedrock for both models, RDS for storage.
+#
+# Credentials come from the ECS task role via the default AWS credential chain.
+# Never put keys here.
+#
+# NOTE: the embedding dimension differs from the dev profile (1024 vs 768). The
+# corpus must be re-ingested when switching — the vectors are not portable and
+# the schema itself changes. See docs/DESIGN.md §8.
+
+spring:
+  ai:
+    bedrock:
+      aws:
+        region: ${AWS_REGION:eu-central-1}
+      converse:
+        chat:
+          options:
+            model: ${BEDROCK_CHAT_MODEL:anthropic.claude-sonnet-4-20250514-v1:0}
+            temperature: 0.1
+  flyway:
+    placeholders:
+      embedding_dim: 1024
+
+opsrag:
+  embedding:
+    model-id: amazon.titan-embed-text-v2:0
+    dimensions: 1024
+
+logging:
+  level:
+    dev.nadir.opsrag: INFO

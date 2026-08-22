@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: opsrag
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/opsrag}
+    username: ${DB_USER:opsrag}
+    password: ${DB_PASSWORD:opsrag}
+  flyway:
+    enabled: true
+    placeholders:
+      # Overridden per profile. Must match the active embedding model's dimension
+      # or every insert fails on a vector length mismatch.
+      embedding_dim: ${OPSRAG_EMBEDDING_DIM:768}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+opsrag:
+  ingest:
+    corpus-dir: ${OPSRAG_CORPUS_DIR:./corpus}
+    target-chunk-tokens: 400
+    overlap-tokens: 50
+    # Hard ceiling enforced before the embedding call. Exceeding the provider's
+    # input limit truncates silently — no error, tail of the chunk never embedded.
+    max-chunk-tokens: 512
+  retrieval:
+    mode: hybrid          # dense | lexical | hybrid
+    candidate-k: 20       # per retriever, before fusion
+    top-k: 5              # after fusion, passed to generation
+    rrf-k: 60
+    hnsw-ef-search: 40
+    # Below this fused score, refuse rather than generate. Calibrate against the
+    # 'unanswerable' bucket of the eval set — do not guess this value.
+    min-confidence: 0.02
+
+logging:
+  level:
+    dev.nadir.opsrag: DEBUG

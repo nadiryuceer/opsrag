@@ -1,0 +1,9 @@
+# Normalise line endings in the repository regardless of the checkout platform.
+# Without this, core.autocrlf=true on Windows can commit CRLF into shell scripts,
+# and CI on Linux then fails with "bad interpreter: /bin/sh^M".
+* text=auto eol=lf
+
+# The Windows launcher is the one file that must keep CRLF.
+*.bat text eol=crlf
+
+*.jar binary

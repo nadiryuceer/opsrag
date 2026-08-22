@@ -1,0 +1,15 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Fetched corpus — reproducible via scripts/fetch-corpus.sh, never committed.
+corpus/
+
+# Eval output is committed (it is the headline result); scratch runs are not.
+eval/runs/
+
+.idea/
+*.iml
+.vscode/
+.env
+*.log

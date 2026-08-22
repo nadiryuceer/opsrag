@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: opsrag-postgres
+    environment:
+      POSTGRES_DB: opsrag
+      POSTGRES_USER: opsrag
+      POSTGRES_PASSWORD: opsrag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsrag -d opsrag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: opsrag-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollamadata:/root/.ollama
+    # GPU passthrough. Requires the NVIDIA Container Toolkit on the host.
+    # If Docker cannot see the GPU, comment this block out — Ollama falls back
+    # to CPU and everything still works, just slower.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  pgdata:
+  ollamadata:
