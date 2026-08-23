@@ -1,12 +1,20 @@
-# Local stack: Ollama on the host GPU, Postgres in Docker.
+# Local stack: Ollama and Postgres both in Docker, per docker-compose.yml.
+# Ollama reaches the GPU through the container runtime, not from the host.
 #
-# On an RTX 4060 laptop (8 GB VRAM) both models fit in memory together:
+# On an RTX 4060 laptop both models fit in memory together, but the budget is
+# tighter than the sticker figure: the card reports 8.0 GiB total and Ollama sees
+# ~6.9 GiB available, the rest being held by the Windows desktop.
 #   llama3.1:8b      ~4.7 GB at Q4_K_M
 #   nomic-embed-text ~0.3 GB
+# That leaves roughly 1.9 GiB for KV cache and context. Closing browsers is a
+# real lever if ingest starts spilling to CPU.
 #
 # Pull them once before the first ingest:
 #   docker exec opsrag-ollama ollama pull llama3.1:8b
 #   docker exec opsrag-ollama ollama pull nomic-embed-text
+#
+# Verify they are actually on the GPU rather than silently on CPU:
+#   docker exec opsrag-ollama ollama ps      # PROCESSOR must read '100% GPU'
 
 spring:
   ai:

@@ -45,8 +45,8 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
 
     // Markdown parsing for the ingestion pipeline.
-    implementation("org.commonmark:commonmark:0.24.0")
-    implementation("org.commonmark:commonmark-ext-yaml-front-matter:0.24.0")
+    implementation("org.commonmark:commonmark:0.30.0")
+    implementation("org.commonmark:commonmark-ext-yaml-front-matter:0.30.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")

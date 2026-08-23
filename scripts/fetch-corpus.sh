@@ -14,13 +14,16 @@ set -euo pipefail
 CORPUS_DIR="${OPSRAG_CORPUS_DIR:-./corpus}"
 MANIFEST="${CORPUS_DIR}/MANIFEST.txt"
 
-# Pin by branch/tag. Change deliberately, and re-baseline the evals when you do.
+# Pinned to exact commit SHAs, not branch names. A branch name resolves to
+# whatever happens to be at its tip on the day you run this, so two eval runs
+# weeks apart would score different corpora without anything appearing to be
+# wrong. Change these deliberately, and re-baseline the evals when you do.
 K8S_REPO="https://github.com/kubernetes/website.git"
-K8S_REF="${K8S_REF:-main}"
+K8S_SHA="${K8S_SHA:-ec9ee723dc1fe1d9cb81bf547a29d7f5a13cccb7}"
 K8S_PATHS=("content/en/docs/concepts" "content/en/docs/tasks")
 
 ISTIO_REPO="https://github.com/istio/istio.io.git"
-ISTIO_REF="${ISTIO_REF:-master}"
+ISTIO_SHA="${ISTIO_SHA:-4af17916811597eb984b29fa11f1da20013f4787}"
 ISTIO_PATHS=("content/en/docs/ops")
 
 PG_ERRCODES_URL="https://www.postgresql.org/docs/current/errcodes-appendix.html"
@@ -45,20 +48,36 @@ mkdir -p "${CORPUS_DIR}"
 # two large documentation repositories.
 # ---------------------------------------------------------------------------
 sparse_clone() {
-  local name="$1" repo="$2" ref="$3"; shift 3
+  local name="$1" repo="$2" sha="$3"; shift 3
   local dest="${CORPUS_DIR}/${name}"
 
-  echo "==> Fetching ${name} (${ref})"
-  git clone --quiet --filter=blob:none --no-checkout --depth 1 \
-      --branch "${ref}" "${repo}" "${dest}"
+  echo "==> Fetching ${name} (${sha})"
 
+  # git clone --branch accepts branch and tag names only, never a raw SHA, so a
+  # commit-pinned fetch has to be assembled by hand: init, then fetch that one
+  # commit. GitHub permits fetching an arbitrary reachable SHA; --depth 1 keeps
+  # it to a single commit and --filter=blob:none defers blobs until checkout.
+  mkdir -p "${dest}"
+  git -C "${dest}" init --quiet
+  git -C "${dest}" remote add origin "${repo}"
   git -C "${dest}" sparse-checkout init --cone
   git -C "${dest}" sparse-checkout set "$@"
-  git -C "${dest}" checkout --quiet
 
-  local sha
-  sha="$(git -C "${dest}" rev-parse HEAD)"
-  printf '%-12s %s %s\n' "${name}" "${sha}" "${repo}" >> "${MANIFEST}"
+  if ! git -C "${dest}" fetch --quiet --depth 1 --filter=blob:none origin "${sha}"; then
+    echo "ERROR: could not fetch ${sha} from ${repo}." >&2
+    echo "       The commit may have been removed by a force-push or GC." >&2
+    exit 1
+  fi
+
+  git -C "${dest}" checkout --quiet FETCH_HEAD
+
+  local resolved
+  resolved="$(git -C "${dest}" rev-parse HEAD)"
+  if [[ "${resolved}" != "${sha}" ]]; then
+    echo "ERROR: expected ${sha} but resolved ${resolved}" >&2
+    exit 1
+  fi
+  printf '%-12s %s %s\n' "${name}" "${resolved}" "${repo}" >> "${MANIFEST}"
 
   # The .git directory is 10x the size of the content we want. Drop it, but only
   # after the SHA is recorded.
@@ -69,8 +88,8 @@ sparse_clone() {
   echo "    ${count} markdown files"
 }
 
-sparse_clone "kubernetes" "${K8S_REPO}"   "${K8S_REF}"   "${K8S_PATHS[@]}"
-sparse_clone "istio"      "${ISTIO_REPO}" "${ISTIO_REF}" "${ISTIO_PATHS[@]}"
+sparse_clone "kubernetes" "${K8S_REPO}"   "${K8S_SHA}"   "${K8S_PATHS[@]}"
+sparse_clone "istio"      "${ISTIO_REPO}" "${ISTIO_SHA}" "${ISTIO_PATHS[@]}"
 
 # ---------------------------------------------------------------------------
 # PostgreSQL error codes.
