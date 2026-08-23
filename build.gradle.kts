@@ -41,12 +41,17 @@ dependencies {
     // it would hide exactly the part of this project that is worth understanding.
     runtimeOnly("org.postgresql:postgresql")
 
-    implementation("org.flywaydb:flyway-core")
+    // spring-boot-starter-flyway, not a bare flyway-core. Spring Boot 4 moved
+    // autoconfiguration into per-technology modules: with only flyway-core on the
+    // classpath Flyway is present but never wired, so migrations silently do not run
+    // and the application starts cleanly against an empty schema.
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
 
     // Markdown parsing for the ingestion pipeline.
     implementation("org.commonmark:commonmark:0.30.0")
     implementation("org.commonmark:commonmark-ext-yaml-front-matter:0.30.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.30.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")

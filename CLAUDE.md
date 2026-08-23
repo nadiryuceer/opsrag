@@ -93,12 +93,17 @@ hunting for wrong coordinates. Worked around machine-locally, never in the repo:
 
 ## Current state
 
-End of day 1. Build verified: `clean build` passes and all configurations resolve,
-on Java 25 / Spring Boot 4.1.1 / Spring AI 2.0.1 / Gradle 9.7.1. Build files,
-Compose stack, V1 migration, profiles, the Gradle wrapper, and the application
-entry point exist. No application code is implemented yet.
+End of day 2. Development moved to Fedora 44 on WSL2; the Windows checkout is gone.
+Postgres 17 + pgvector 0.8.6 runs in Compose, Ollama has GPU passthrough verified
+(`ollama ps` reports 100% GPU).
 
-Next: `scripts/fetch-corpus.sh` and the Markdown parser (Day 2), then the chunker
-(Day 3, mine to write).
+Corpus fetches at pinned SHAs. `ingest/` parses it into `document` rows: 730 files
+read, 698 stored, 32 frontmatter-only pages skipped. 28 tests pass, including a
+smoke test that parses all 730 documents (20,249 blocks) and asserts no shortcode
+syntax survives.
+
+Next: the chunker (Day 3, mine to write). `MarkdownParser` hands it `List<Block>`
+carrying block type, heading breadcrumb, and an `isAtomic()` flag for code and
+tables — enough to split on heading then paragraph boundaries without re-parsing.
 
 Day-by-day plan: `docs/DESIGN.md` §13. Settled decisions: `docs/DESIGN.md` §16.
