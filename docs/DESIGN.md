@@ -46,11 +46,13 @@ Stating non-goals is not modesty. It signals that scope was chosen rather than r
 
 ## 3. Corpus
 
-| Source | Subset | Approx. files | License |
+| Source | Subset | Files | License |
 |---|---|---|---|
-| `kubernetes/website` | `content/en/docs/concepts`, `content/en/docs/tasks` | ~250 | CC BY 4.0 |
-| `istio/istio.io` | `content/en/docs/ops` | ~60 | Apache 2.0 |
-| PostgreSQL docs | Appendix A, Error Codes | 1 table → ~250 rows | PostgreSQL License |
+| `kubernetes/website` | `content/en/docs/concepts`, `content/en/docs/tasks` | 403 fetched, 378 ingested | CC BY 4.0 |
+| `istio/istio.io` | `content/en/docs/ops` | 76 fetched, 58 ingested | Apache 2.0 |
+| PostgreSQL docs | Appendix A, Error Codes | 1 table → 262 rows | PostgreSQL License |
+
+**Counts are measured at the pinned SHAs, not estimated.** Fetched and ingested differ for two reasons: `git sparse-checkout --cone` always includes the repository root, so README, CONTRIBUTING and SECURITY arrive and are filtered out as non-documentation; and frontmatter-only section landing pages parse to no content. The ingested total is 698 documents, above the 300-document cap §15 assumes — 262 of those are single-line error codes, so the real parsing and embedding load is 436 Markdown pages.
 
 **Why these three.** Kubernetes and Istio give real, messy Markdown — frontmatter, fenced code blocks, deep heading nesting, relative links — which is where the actual chunking engineering lives. The PostgreSQL error code appendix is a dense table of literal tokens (`23505` → `unique_violation`) that exists specifically to make the dense-retrieval failure reproducible on demand.
 
@@ -112,6 +114,7 @@ CREATE TABLE document (
     title         TEXT,
     url           TEXT NOT NULL,           -- canonical public URL for the citation
     content_hash  TEXT NOT NULL,           -- sha256 of raw file, for incremental re-ingest
+    embedding_model TEXT NOT NULL,         -- which model produced this document's vectors; see §8
     ingested_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (source, path)
 );
@@ -151,18 +154,28 @@ CREATE INDEX chunk_tsv_gin ON chunk USING gin (tsv);
 
 | Stage | Behavior |
 |---|---|
-| **Parse** | Strip YAML frontmatter, retain `title`. Resolve the repo-relative path to a canonical public URL. Drop Hugo shortcodes. |
+| **Parse** | Strip YAML frontmatter, retain `title`. Resolve the repo-relative path to a canonical public URL. Remove Hugo shortcode *markup* — see the warning below; this is not the same as dropping shortcodes. |
 | **Chunk** | Split on heading boundaries first; if a section exceeds the target, split on paragraph boundaries within it. Never split inside a fenced code block. |
 | **Target size** | 300–500 tokens, 50-token overlap between adjacent chunks within a section. |
 | **Hard cap** | Enforce the embedding model's input limit. Exceeding it truncates *silently* — no error, no warning, tail of the chunk simply not embedded. Assert on this and fail loudly. |
 | **Embed** | Batch chunks; the provider decides batch size. |
 | **Store** | Upsert by `content_hash`; delete-and-reinsert chunks for changed documents. |
 
+**Shortcodes cannot simply be deleted.** They fall into three groups, and treating them
+alike destroys content. Paired shortcodes (`note`, `caution`, `warning`) wrap prose that
+must be kept — `CrashLoopBackOff` appears inside a `{{< note >}}` in the Pod lifecycle
+page, so deleting paired bodies would remove one of the two exact-token queries this
+project exists to measure, while the corpus still ingested and every query still returned
+something. Self-closing shortcodes carrying visible text (`glossary_tooltip`, 638 of 699
+occurrences) must render as their `text=` attribute, or "If a node dies" becomes "If a
+dies". Only contentless shortcodes (`code_sample`, `feature`, `param`) are removed
+outright.
+
 The chunker is the component to write yourself. It is the highest-learning, lowest-boilerplate part of the system, and every parameter in it is a decision that has to be justified rather than defaulted.
 
 ### The special case: the Postgres error table
 
-The error code appendix is a table, not prose. Chunk it one row per chunk, formatted as `SQLSTATE 23505 — unique_violation — <condition name>`. This yields ~250 tiny chunks whose entire semantic content is a number, which is precisely the adversarial case the hybrid retriever must handle. It is a deliberate stress test planted in the corpus.
+The error code appendix is a table, not prose. Chunk it one row per chunk, formatted as `SQLSTATE 23505 — unique_violation — <condition name>`. This yields 262 tiny chunks whose entire semantic content is a number, which is precisely the adversarial case the hybrid retriever must handle. It is a deliberate stress test planted in the corpus.
 
 ---
 

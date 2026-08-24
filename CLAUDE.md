@@ -97,8 +97,9 @@ End of day 2. Development moved to Fedora 44 on WSL2; the Windows checkout is go
 Postgres 17 + pgvector 0.8.6 runs in Compose, Ollama has GPU passthrough verified
 (`ollama ps` reports 100% GPU).
 
-Corpus fetches at pinned SHAs. `ingest/` parses it into `document` rows: 730 files
-read, 698 stored, 32 frontmatter-only pages skipped. 28 tests pass, including a
+Corpus fetches at pinned SHAs. `ingest/` parses it into `document` rows: 730
+documents read (468 Markdown pages plus 262 error-code rows), 698 stored, 32
+frontmatter-only pages skipped. 28 tests pass, including a
 smoke test that parses all 730 documents (20,249 blocks) and asserts no shortcode
 syntax survives.
 
