@@ -5,11 +5,20 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -114,6 +123,53 @@ class CorpusSmokeTest {
                 .mapToInt(b -> b.headingPath().size())
                 .max().orElse(0))
                 .isLessThanOrEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("citation keys carry no Hugo repository layout")
+    void citationKeysAreSiteShaped() {
+        // The key is what eval/questions.jsonl is written against and what a citation
+        // shows. 'content/en/docs/' is where the file sits in a Hugo repo, not what the
+        // document is about, so it is stripped in CorpusReader#citationKey.
+        assertThat(parsed).allSatisfy(d ->
+                assertThat(d.path()).doesNotContain("content/en/"));
+
+        assertThat(parsed.stream().map(ParsedDocument::path))
+                .contains("kubernetes/concepts/workloads/pods/pod-lifecycle.md");
+    }
+
+    @Test
+    @DisplayName("every expected_paths entry in the eval set names a real document")
+    void evalExpectedPathsResolve() {
+        // A mistyped or stale expected path scores zero however good retrieval is, and
+        // the failure looks exactly like a broken retriever in the comparison table.
+        // Catching it here keeps the harness measuring retrieval and nothing else.
+        Path questions = Path.of("eval", "questions.jsonl");
+        if (!Files.isRegularFile(questions)) {
+            return;
+        }
+
+        Set<String> known = parsed.stream().map(ParsedDocument::path).collect(Collectors.toSet());
+        JsonMapper json = JsonMapper.builder().build();
+        List<String> unresolved = new ArrayList<>();
+
+        try (Stream<String> lines = Files.lines(questions, StandardCharsets.UTF_8)) {
+            for (String line : lines.filter(l -> !l.isBlank()).toList()) {
+                JsonNode node = json.readTree(line);
+                String id = node.get("id").stringValue();
+                for (JsonNode expected : node.get("expected_paths")) {
+                    if (!known.contains(expected.stringValue())) {
+                        unresolved.add(id + " -> " + expected.stringValue());
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed reading " + questions, e);
+        }
+
+        assertThat(unresolved)
+                .as("expected_paths that match no ingested document")
+                .isEmpty();
     }
 
     @Test

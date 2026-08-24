@@ -20,7 +20,7 @@ class MarkdownParserTest {
     private ParsedDocument parse(String markdown) {
         return parser.parse(new RawDocument(
                 "kubernetes",
-                "kubernetes/content/en/docs/concepts/example.md",
+                "kubernetes/concepts/example.md",
                 "https://kubernetes.io/docs/concepts/example/",
                 "hash",
                 markdown));

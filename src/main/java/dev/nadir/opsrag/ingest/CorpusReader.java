@@ -98,10 +98,33 @@ public class CorpusReader {
         String content = read(file);
         return new RawDocument(
                 source,
-                source + "/" + relative,
+                citationKey(source, relative),
                 UrlResolver.resolve(source, relative),
                 sha256(content),
                 content);
+    }
+
+    /**
+     * The stable citation key, e.g.
+     * {@code kubernetes/concepts/configuration/manage-resources-containers.md}.
+     *
+     * <p>{@link #DOCS_PREFIX} is Hugo repository layout — content root, language,
+     * section — and says nothing about the document. It is stripped so the key reads the
+     * way the published path does, which is the form {@code expected_paths} in
+     * {@code eval/questions.jsonl} are written in. Every file reaching here starts with
+     * that prefix by construction, since it is also the reader's filter, so this is a
+     * uniform prefix strip and cannot make two documents collide.
+     *
+     * <p>The URL is still resolved from the full relative path: {@link UrlResolver} needs
+     * {@code content/en/} to find the site root, and the two mappings are not the same
+     * function — Istio page bundles resolve {@code .../istioctl-describe/index.md} to a
+     * directory URL while the key keeps the filename.
+     *
+     * <p>Changing this format invalidates every {@code expected_paths} entry and every
+     * stored {@code document.path}, so it is settled now, before the question set exists.
+     */
+    private static String citationKey(String source, String relative) {
+        return source + "/" + relative.substring(DOCS_PREFIX.length());
     }
 
     /**
